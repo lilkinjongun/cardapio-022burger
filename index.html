@@ -221,7 +221,7 @@
       background: var(--dark);
       font-family: 'Barlow Condensed', sans-serif;
       position: relative;
-      overflow: hidden;
+      overflow: visible;
     }
 
     /* HEADER */
@@ -467,7 +467,6 @@
 
 <script>
 // ==================== DATA ====================
-// Versão do schema — incremente sempre que mudar a estrutura do DEFAULT_DATA
 const DATA_VERSION = 2;
 
 const DEFAULT_DATA = {
@@ -574,7 +573,6 @@ const DEFAULT_DATA = {
   ]
 };
 
-// Carrega dados do localStorage apenas se a versão bate; caso contrário usa o DEFAULT
 let data = JSON.parse(JSON.stringify(DEFAULT_DATA));
 try {
   const saved = localStorage.getItem('cardapio022');
@@ -583,7 +581,6 @@ try {
     if (parsed && parsed._v === DATA_VERSION) {
       data = parsed;
     }
-    // Se _v for diferente (ou ausente), descarta o salvo e usa o DEFAULT atualizado
   }
 } catch(e) {}
 
@@ -717,7 +714,6 @@ function buildEditor() {
   const container = document.getElementById('editor-sections');
   container.innerHTML = '';
 
-  // Restaurant name
   const nameDiv = document.createElement('div');
   nameDiv.className = 'section-editor';
   nameDiv.innerHTML = `
@@ -740,7 +736,6 @@ function buildEditor() {
       </div>`;
 
     if (sec.color === 's2') {
-      // left col
       inner += `<div style="margin-top:10px"><div class="col-headers"><span>Coluna esquerda</span><span>Preço</span><span></span></div>`;
       const col0 = sec.groups.find(g => g.col === 0);
       col0.items.forEach((item, ii) => {
@@ -748,7 +743,6 @@ function buildEditor() {
       });
       inner += `<button class="add-btn" onclick="data.sections[${si}].groups[${sec.groups.indexOf(col0)}].items.push({name:'Novo item',price:'0,00'});save();render();buildEditor()">+ item esquerda</button></div>`;
 
-      // right col
       const col1 = sec.groups.find(g => g.col === 1);
       inner += `<div style="margin-top:10px"><div class="col-headers"><span>Coluna direita</span><span>Preço</span><span></span></div>`;
       col1.items.forEach((item, ii) => {
@@ -756,7 +750,6 @@ function buildEditor() {
       });
       inner += `<button class="add-btn" onclick="data.sections[${si}].groups[${sec.groups.indexOf(col1)}].items.push({name:'Novo item',price:'0,00'});save();render();buildEditor()">+ item direita</button></div>`;
 
-      // subsections
       if (sec.subsections) {
         sec.subsections.forEach((sub, subi) => {
           inner += `<div style="margin-top:10px">
@@ -821,17 +814,42 @@ function itemRowHTMLWithSub(path, item, delExpr) {
   </div>`;
 }
 
-// ==================== EDIT MODE (click on preview) ====================
+// ==================== EDIT MODE ====================
 document.getElementById('edit-mode-toggle').addEventListener('change', function() {
   document.body.classList.toggle('editing', this.checked);
 });
 
 // ==================== EXPORT ====================
+async function captureCard() {
+  const card = document.getElementById('cardapio');
+  // Garante que o elemento não esteja clipado durante a captura
+  const prevOverflow = card.style.overflow;
+  const prevHeight = card.style.height;
+  card.style.overflow = 'visible';
+  card.style.height = 'auto';
+  // Aguarda o reflow
+  await new Promise(r => setTimeout(r, 120));
+  const canvas = await html2canvas(card, {
+    scale: 3,
+    useCORS: true,
+    backgroundColor: '#1a1008',
+    scrollX: 0,
+    scrollY: 0,
+    windowWidth: card.scrollWidth,
+    windowHeight: card.scrollHeight,
+    width: card.scrollWidth,
+    height: card.scrollHeight
+  });
+  // Restaura estilos
+  card.style.overflow = prevOverflow;
+  card.style.height = prevHeight;
+  return canvas;
+}
+
 async function exportImage() {
   document.getElementById('loading').classList.remove('hidden');
   await new Promise(r => setTimeout(r, 80));
-  const card = document.getElementById('cardapio');
-  const canvas = await html2canvas(card, { scale: 3, useCORS: true, backgroundColor: '#1a1008' });
+  const canvas = await captureCard();
   const link = document.createElement('a');
   link.download = 'cardapio-022burger.png';
   link.href = canvas.toDataURL('image/png');
@@ -844,10 +862,10 @@ async function exportPDF() {
   await new Promise(r => setTimeout(r, 80));
   const { jsPDF } = window.jspdf;
   const card = document.getElementById('cardapio');
-  const canvas = await html2canvas(card, { scale: 3, useCORS: true, backgroundColor: '#1a1008' });
+  const canvas = await captureCard();
   const imgData = canvas.toDataURL('image/png');
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [card.offsetWidth * 0.2645, card.offsetHeight * 0.2645] });
-  pdf.addImage(imgData, 'PNG', 0, 0, card.offsetWidth * 0.2645, card.offsetHeight * 0.2645);
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [card.scrollWidth * 0.2645, card.scrollHeight * 0.2645] });
+  pdf.addImage(imgData, 'PNG', 0, 0, card.scrollWidth * 0.2645, card.scrollHeight * 0.2645);
   pdf.save('cardapio-022burger.pdf');
   document.getElementById('loading').classList.add('hidden');
 }
