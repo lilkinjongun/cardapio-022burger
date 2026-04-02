@@ -572,7 +572,20 @@ const DEFAULT_DATA = {
 
 let data = JSON.parse(JSON.stringify(DEFAULT_DATA));
 const saved = localStorage.getItem('cardapio022');
-if (saved) { try { data = JSON.parse(saved); } catch(e) {} }
+if (saved) { 
+  try { 
+    const parsed = JSON.parse(saved);
+    // Migração: Se o usuário já tinha dados salvos, mas a seção de bebidas (s3) 
+    // só tinha 1 item, vamos garantir que os novos itens padrão sejam adicionados.
+    if (parsed.sections && parsed.sections.length > 2) {
+      const s3 = parsed.sections.find(s => s.id === 's3');
+      if (s3 && s3.groups && s3.groups[0] && s3.groups[0].items.length === 1) {
+        s3.groups[0].items = JSON.parse(JSON.stringify(DEFAULT_DATA.sections.find(s => s.id === 's3').groups[0].items));
+      }
+    }
+    data = parsed;
+  } catch(e) {} 
+}
 
 function save() { localStorage.setItem('cardapio022', JSON.stringify(data)); }
 function resetData() {
