@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>022 Burger – Editor de Cardápio</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --yellow: #F5C518;
+      --red: #C0392B;
+      --dark: #1a1008;
+      --black: #0d0a05;
+      --text-light: #fff;
+      --text-yellow: #F5C518;
+      --text-red: #e05030;
+    }
+
+    body {
+      background: #111;
+      font-family: 'Barlow', sans-serif;
+      color: #fff;
+      min-height: 100vh;
+    }
+
+    /* ====== TOOLBAR ====== */
+    #toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #0d0a05;
+      border-bottom: 2px solid var(--yellow);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 20px;
+      flex-wrap: wrap;
+    }
+    #toolbar h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      color: var(--yellow);
+      font-size: 1.5rem;
+      letter-spacing: 2px;
+      flex: 1;
+    }
+    .btn {
+      background: var(--yellow);
+      color: #0d0a05;
+      border: none;
+      padding: 8px 18px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: background 0.15s, transform 0.1s;
+      text-transform: uppercase;
+    }
+    .btn:hover { background: #ffd740; transform: translateY(-1px); }
+    .btn.red { background: var(--red); color: #fff; }
+    .btn.red:hover { background: #e04030; }
+    .btn.ghost {
+      background: transparent;
+      border: 2px solid var(--yellow);
+      color: var(--yellow);
+    }
+    .btn.ghost:hover { background: var(--yellow); color: #000; }
+    #edit-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+    #edit-toggle input { accent-color: var(--yellow); width: 18px; height: 18px; cursor: pointer; }
+
+    /* ====== LAYOUT ====== */
+    #app {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 0;
+      min-height: calc(100vh - 58px);
+    }
+
+    /* ====== EDITOR PANEL ====== */
+    #editor-panel {
+      background: #181208;
+      border-right: 1px solid #333;
+      padding: 24px 20px;
+      overflow-y: auto;
+      max-height: calc(100vh - 58px);
+    }
+    #editor-panel h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      color: var(--yellow);
+      font-size: 1.2rem;
+      letter-spacing: 2px;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #333;
+    }
+    .section-editor {
+      margin-bottom: 28px;
+    }
+    .section-editor h3 {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text-red);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 34px;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .item-row input[type="text"],
+    .item-row input[type="number"] {
+      background: #222;
+      border: 1px solid #444;
+      color: #fff;
+      padding: 6px 8px;
+      font-family: 'Barlow', sans-serif;
+      font-size: 0.85rem;
+      border-radius: 3px;
+      width: 100%;
+    }
+    .item-row input:focus {
+      outline: none;
+      border-color: var(--yellow);
+    }
+    .del-btn {
+      background: #3a1010;
+      border: none;
+      color: #e05030;
+      font-size: 1rem;
+      cursor: pointer;
+      border-radius: 3px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .del-btn:hover { background: #5a1818; }
+    .add-btn {
+      background: #1a2a10;
+      border: 1px dashed #4a7a20;
+      color: #8bc34a;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.85rem;
+      padding: 5px 12px;
+      cursor: pointer;
+      border-radius: 3px;
+      margin-top: 4px;
+      transition: background 0.15s;
+    }
+    .add-btn:hover { background: #253a18; }
+    .section-title-input {
+      background: #1e1408;
+      border: 1px solid #555;
+      color: var(--yellow);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      width: 100%;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+    .section-title-input:focus { outline: none; border-color: var(--yellow); }
+    .col-headers {
+      display: grid;
+      grid-template-columns: 1fr 90px 34px;
+      gap: 6px;
+      font-size: 0.7rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      font-family: 'Barlow Condensed', sans-serif;
+    }
+    .hint { font-size: 0.75rem; color: #555; margin-top: 4px; font-style: italic; }
+    .free-tag {
+      display: inline-block;
+      background: #1a3a1a;
+      border: 1px solid #4a8a20;
+      color: #8bc34a;
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 2px;
+      font-family: 'Barlow Condensed', sans-serif;
+      letter-spacing: 1px;
+      cursor: pointer;
+      margin-left: 4px;
+    }
+
+    /* ====== CARDÁPIO PREVIEW ====== */
+    #preview-wrap {
+      overflow-y: auto;
+      max-height: calc(100vh - 58px);
+      padding: 24px 16px;
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #cardapio {
+      width: 390px;
+      background: var(--dark);
+      font-family: 'Barlow Condensed', sans-serif;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    .card-header {
+      background: var(--black);
+      padding: 18px 20px 16px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid var(--yellow);
+    }
+    .card-header-left { display: flex; flex-direction: column; gap: 0; }
+    .card-eyebrow {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 5px;
+      color: var(--yellow);
+      text-transform: uppercase;
+      opacity: 0.7;
+      margin-bottom: 2px;
+    }
+    .card-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.8rem;
+      color: var(--yellow);
+      letter-spacing: 4px;
+      line-height: 1;
+    }
+    .card-header-right {
+      text-align: right;
+      padding-bottom: 4px;
+    }
+    .card-subtitle {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.5);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    /* SECTION BLOCKS */
+    .card-section-1 { background: var(--yellow); padding: 0 0 18px; }
+    .card-section-2 { background: var(--black); padding: 0 0 18px; }
+    .card-section-3 { background: var(--red); padding: 0 0 22px; }
+
+    /* Section header row: badge + title inline */
+    .section-header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px 6px;
+    }
+    .section-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+    .badge-1 { background: var(--red); color: #fff; }
+    .badge-2 { background: var(--red); color: #fff; }
+    .badge-3 { background: rgba(0,0,0,0.25); color: #fff; border: 1.5px solid rgba(255,255,255,0.3); }
+
+    .section-heading {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.5rem;
+      letter-spacing: 2px;
+      line-height: 1;
+    }
+    .s1-heading { color: var(--black); }
+    .s2-heading { color: var(--yellow); }
+    .s3-heading { color: #fff; }
+
+    /* Thin rule under section heading */
+    .section-rule {
+      height: 1px;
+      margin: 0 16px 6px;
+      opacity: 0.2;
+    }
+    .s1-rule { background: var(--black); }
+    .s2-rule { background: var(--yellow); }
+    .s3-rule { background: #fff; }
+
+    .card-items { padding: 4px 16px 0; }
+
+    .card-item {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      line-height: 1.65;
+    }
+    .ci-name { flex: 0 0 auto; max-width: 62%; }
+    .ci-dots {
+      flex: 1;
+      border-bottom: 1px dotted;
+      margin: 0 5px 3px;
+      opacity: 0.35;
+    }
+    .ci-price { white-space: nowrap; font-weight: 700; }
+
+    /* Section 1 colors */
+    .s1-item .ci-name, .s1-item .ci-price { color: var(--black); }
+    .s1-item .ci-dots { border-color: var(--black); }
+
+    /* group divider inside s1 */
+    .s1-group-divider {
+      height: 1px;
+      background: rgba(0,0,0,0.15);
+      margin: 8px 16px;
+    }
+
+    /* Section 2 colors */
+    .s2-item .ci-name, .s2-item .ci-price { color: var(--text-red); }
+    .s2-item .ci-dots { border-color: var(--text-red); }
+    .s2-free .ci-name { color: #6abf40; }
+    .s2-free .ci-price { color: #6abf40; font-style: normal; }
+    .s2-free .ci-dots { border-color: #6abf40; }
+
+    /* Section 3 colors */
+    .s3-item .ci-name, .s3-item .ci-price { color: #fff; }
+    .s3-item .ci-dots { border-color: rgba(255,255,255,0.6); }
+
+    /* Two-column grid for adicionais */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      padding: 2px 0 0;
+    }
+    .two-col-cell { padding: 0 16px; }
+    .two-col .card-item { font-size: 0.74rem; }
+
+    /* thin vertical divider between columns */
+    .two-col-cell:first-child {
+      border-right: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .subsection-header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px 4px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      margin-top: 10px;
+    }
+    .subsection-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 1.5px;
+      line-height: 1;
+    }
+    .s2-sub { color: var(--yellow); }
+    .subsection-tag {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.3);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+
+    /* s3 drink item with sublabel */
+    .s3-drink { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .s3-drink:last-child { border-bottom: none; }
+    .s3-drink-top { display: flex; align-items: baseline; gap: 4px; }
+    .s3-drink-sub { font-size: 0.65rem; color: rgba(255,255,255,0.45); font-weight: 400; margin-top: 1px; font-family: 'Barlow', sans-serif; }
+
+    /* edit mode highlights */
+    body.editing #cardapio .editable-inline {
+      cursor: text;
+      border-bottom: 1px dashed rgba(255,200,0,0.4);
+      border-radius: 2px;
+      transition: background 0.1s;
+    }
+    body.editing #cardapio .editable-inline:hover { background: rgba(255,200,0,0.08); }
+    body.editing #cardapio .editable-inline:focus { outline: none; background: rgba(255,200,0,0.12); }
+
+    /* responsive */
+    @media (max-width: 900px) {
+      #app { grid-template-columns: 1fr; }
+      #editor-panel { max-height: none; border-right: none; border-bottom: 1px solid #333; }
+      #preview-wrap { max-height: none; }
+    }
+
+    .loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9999;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      color: var(--yellow);
+      letter-spacing: 3px;
+    }
+    .loading-overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay hidden">EXPORTANDO...</div>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <h1>022 Burger · Editor de Cardápio</h1>
+  <label id="edit-toggle">
+    <input type="checkbox" id="edit-mode-toggle" />
+    Modo edição
+  </label>
+  <button class="btn ghost" onclick="exportPDF()">⬇ PDF</button>
+  <button class="btn" onclick="exportImage()">⬇ Imagem</button>
+  <button class="btn red" onclick="resetData()">↺ Resetar</button>
+</div>
+
+<div id="app">
+  <!-- EDITOR PANEL -->
+  <div id="editor-panel">
+    <h2>✏ Editar Cardápio</h2>
+    <div id="editor-sections"></div>
+    <p class="hint" style="margin-top:12px;">💡 Dica: ative "Modo edição" para editar também clicando diretamente no cardápio.</p>
+  </div>
+
+  <!-- CARDÁPIO PREVIEW -->
+  <div id="preview-wrap">
+    <div id="cardapio">
+      <!-- rendered by JS -->
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== DATA ====================
+const DEFAULT_DATA = {
+  restaurantName: "CARDÁPIO",
+  restaurantSubtitle: "022 BURGER",
+  sections: [
+    {
+      id: "s1",
+      badge: "1°",
+      heading: "Base + Queijos",
+      type: "simple",
+      color: "s1",
+      groups: [
+        {
+          label: "",
+          items: [
+            { name: "Blend 100g + Mussarela", price: "14,00" },
+            { name: "Blend 150g + Mussarela", price: "16,00" },
+            { name: "Blend 200g + Mussarela", price: "18,00" },
+          ]
+        },
+        {
+          label: "",
+          items: [
+            { name: "Blend 100g + Cheddar", price: "16,00" },
+            { name: "Blend 150g + Cheddar", price: "17,00" },
+            { name: "Blend 200g + Cheddar", price: "19,00" },
+          ]
+        }
+      ]
+    },
+    {
+      id: "s2",
+      badge: "2°",
+      heading: "Adicionais",
+      type: "twocol",
+      color: "s2",
+      groups: [
+        {
+          label: "",
+          col: 0,
+          items: [
+            { name: "Mussarela Empanada", price: "7,00" },
+            { name: "Mussarela", price: "2,00" },
+            { name: "Cheddar", price: "4,00" },
+            { name: "Creme Gorgonzola", price: "4,00" },
+            { name: "Catupiry", price: "3,00" },
+            { name: "Catupiry Empanado", price: "7,00" },
+            { name: "Cebola Caramelizada", price: "2,00" },
+            { name: "Cebola Crispy", price: "2,00" },
+            { name: "Cebola Empanada", price: "3,00" },
+          ]
+        },
+        {
+          label: "",
+          col: 1,
+          items: [
+            { name: "Tiras de Bacon", price: "3,00" },
+            { name: "Farofa de Bacon", price: "3,00" },
+            { name: "Ovo", price: "2,00" },
+            { name: "Salaminho", price: "2,00" },
+            { name: "Geléia de Pimenta", price: "2,00" },
+            { name: "Alho Torrado", price: "2,00" },
+            { name: "Banana da Terra", price: "3,00" },
+            { name: "Salada", price: "GRÁTIS", free: true },
+          ]
+        }
+      ],
+      subsections: [
+        {
+          label: "Dobra de Proteína",
+          items: [
+            { name: "Blend 100g", price: "6,00" },
+            { name: "Blend 150g", price: "8,00" },
+            { name: "Blend 200g", price: "10,00" },
+          ]
+        },
+        {
+          label: "Acompanhamentos",
+          items: [
+            { name: "Maionese Caseira", price: "1,50" },
+          ]
+        }
+      ]
+    },
+    {
+      id: "s3",
+      badge: "3°",
+      heading: "Bebidas",
+      type: "simple",
+      color: "s3",
+      groups: [
+        {
+          label: "",
+          items: [
+            { name: "Refrigerante 2LT", sublabel: "Coca-Cola e Guaraná", price: "12,00" },
+            { name: "Refrigerante Lata", sublabel: "Coca-Cola, Coca-Cola Zero e Guaraná", price: "6,00" },
+            { name: "Guaravita", price: "2,00" },
+          ]
+        }
+      ]
+    }
+  ]
+};
+
+let data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+const saved = localStorage.getItem('cardapio022');
+if (saved) { try { data = JSON.parse(saved); } catch(e) {} }
+
+function save() { localStorage.setItem('cardapio022', JSON.stringify(data)); }
+function resetData() {
+  if (!confirm('Resetar para os dados originais? Todas as alterações serão perdidas.')) return;
+  data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  save(); render(); buildEditor();
+}
+
+// ==================== RENDER CARDÁPIO ====================
+function fmtPrice(p, free) {
+  if (free || p === 'GRÁTIS') return 'GRÁTIS';
+  return 'R$' + p;
+}
+
+function renderItem(item, colorClass, freeClass) {
+  const cls = item.free ? freeClass : colorClass;
+  return `
+    <div class="card-item ${cls}">
+      <span class="ci-name">${item.name}</span>
+      <span class="ci-dots"></span>
+      <span class="ci-price">${fmtPrice(item.price, item.free)}</span>
+    </div>`;
+}
+
+function renderDrinkItem(item, colorClass) {
+  if (item.sublabel) {
+    return `
+      <div class="s3-drink">
+        <div class="s3-drink-top card-item ${colorClass}">
+          <span class="ci-name">${item.name}</span>
+          <span class="ci-dots"></span>
+          <span class="ci-price">${fmtPrice(item.price)}</span>
+        </div>
+        <div class="s3-drink-sub">${item.sublabel}</div>
+      </div>`;
+  }
+  return `<div class="s3-drink">${renderItem(item, colorClass, colorClass)}</div>`;
+}
+
+function renderSection(sec) {
+  let html = '';
+
+  if (sec.color === 's1') {
+    html += `<div class="card-section-1">`;
+    html += `<div class="section-header-row">
+      <div class="section-badge badge-1">${sec.badge}</div>
+      <div class="section-heading s1-heading">${sec.heading}</div>
+    </div>`;
+    html += `<div class="section-rule s1-rule"></div>`;
+    sec.groups.forEach((g, gi) => {
+      html += `<div class="card-items">`;
+      g.items.forEach(item => html += renderItem(item, 's1-item', 's1-item'));
+      html += `</div>`;
+      if (gi < sec.groups.length - 1) html += `<div class="s1-group-divider"></div>`;
+    });
+    html += `</div>`;
+
+  } else if (sec.color === 's2') {
+    html += `<div class="card-section-2">`;
+    html += `<div class="section-header-row">
+      <div class="section-badge badge-2">${sec.badge}</div>
+      <div class="section-heading s2-heading">${sec.heading}</div>
+    </div>`;
+    html += `<div class="section-rule s2-rule"></div>`;
+
+    const col0 = sec.groups.find(g => g.col === 0);
+    const col1 = sec.groups.find(g => g.col === 1);
+    html += `<div class="two-col">`;
+    html += `<div class="two-col-cell">`;
+    (col0?.items || []).forEach(item => html += renderItem(item, 's2-item', 's2-free'));
+    html += `</div>`;
+    html += `<div class="two-col-cell">`;
+    (col1?.items || []).forEach(item => html += renderItem(item, 's2-item', 's2-free'));
+    html += `</div>`;
+    html += `</div>`;
+
+    if (sec.subsections) {
+      html += `<div class="two-col" style="align-items:start">`;
+      sec.subsections.forEach(sub => {
+        html += `<div class="two-col-cell">`;
+        html += `<div class="subsection-header-row">
+          <div class="subsection-title s2-sub">${sub.label}</div>
+        </div>`;
+        sub.items.forEach(item => html += renderItem(item, 's2-item', 's2-free'));
+        html += `</div>`;
+      });
+      html += `</div>`;
+    }
+    html += `</div>`;
+
+  } else if (sec.color === 's3') {
+    html += `<div class="card-section-3">`;
+    html += `<div class="section-header-row">
+      <div class="section-badge badge-3">${sec.badge}</div>
+      <div class="section-heading s3-heading">${sec.heading}</div>
+    </div>`;
+    html += `<div class="section-rule s3-rule"></div>`;
+    sec.groups.forEach(g => {
+      html += `<div class="card-items">`;
+      g.items.forEach(item => html += renderDrinkItem(item, 's3-item'));
+      html += `</div>`;
+    });
+    html += `</div>`;
+  }
+
+  return html;
+}
+
+function render() {
+  const card = document.getElementById('cardapio');
+  let html = `
+    <div class="card-header">
+      <div class="card-header-left">
+        <div class="card-eyebrow">Menu</div>
+        <div class="card-title">${data.restaurantName}</div>
+      </div>
+      <div class="card-header-right">
+        <div class="card-subtitle">${data.restaurantSubtitle}</div>
+      </div>
+    </div>`;
+  data.sections.forEach(sec => {
+    html += renderSection(sec);
+  });
+  card.innerHTML = html;
+}
+
+// ==================== EDITOR PANEL ====================
+function buildEditor() {
+  const container = document.getElementById('editor-sections');
+  container.innerHTML = '';
+
+  // Restaurant name
+  const nameDiv = document.createElement('div');
+  nameDiv.className = 'section-editor';
+  nameDiv.innerHTML = `
+    <h3>Identificação</h3>
+    <div class="item-row" style="grid-template-columns:1fr 1fr">
+      <input type="text" placeholder="Título (ex: CARDÁPIO)" value="${data.restaurantName}" oninput="data.restaurantName=this.value;save();render()"/>
+      <input type="text" placeholder="Subtítulo (ex: 022 BURGER)" value="${data.restaurantSubtitle}" oninput="data.restaurantSubtitle=this.value;save();render()"/>
+    </div>`;
+  container.appendChild(nameDiv);
+
+  data.sections.forEach((sec, si) => {
+    const div = document.createElement('div');
+    div.className = 'section-editor';
+
+    let inner = `
+      <h3>${sec.badge} — ${sec.heading}</h3>
+      <div class="item-row" style="grid-template-columns:1fr 1fr">
+        <input type="text" placeholder="Badge" value="${sec.badge}" oninput="data.sections[${si}].badge=this.value;save();render()"/>
+        <input type="text" placeholder="Título da seção" value="${sec.heading}" oninput="data.sections[${si}].heading=this.value;save();render()"/>
+      </div>`;
+
+    if (sec.color === 's2') {
+      // left col
+      inner += `<div style="margin-top:10px"><div class="col-headers"><span>Coluna esquerda</span><span>Preço</span><span></span></div>`;
+      const col0 = sec.groups.find(g => g.col === 0);
+      col0.items.forEach((item, ii) => {
+        inner += itemRowHTML(`data.sections[${si}].groups[${sec.groups.indexOf(col0)}].items[${ii}]`, item, `data.sections[${si}].groups[${sec.groups.indexOf(col0)}].items.splice(${ii},1)`);
+      });
+      inner += `<button class="add-btn" onclick="data.sections[${si}].groups[${sec.groups.indexOf(col0)}].items.push({name:'Novo item',price:'0,00'});save();render();buildEditor()">+ item esquerda</button></div>`;
+
+      // right col
+      const col1 = sec.groups.find(g => g.col === 1);
+      inner += `<div style="margin-top:10px"><div class="col-headers"><span>Coluna direita</span><span>Preço</span><span></span></div>`;
+      col1.items.forEach((item, ii) => {
+        inner += itemRowHTMLWithFree(`data.sections[${si}].groups[${sec.groups.indexOf(col1)}].items[${ii}]`, item, `data.sections[${si}].groups[${sec.groups.indexOf(col1)}].items.splice(${ii},1)`, si, sec.groups.indexOf(col1), ii);
+      });
+      inner += `<button class="add-btn" onclick="data.sections[${si}].groups[${sec.groups.indexOf(col1)}].items.push({name:'Novo item',price:'0,00'});save();render();buildEditor()">+ item direita</button></div>`;
+
+      // subsections
+      if (sec.subsections) {
+        sec.subsections.forEach((sub, subi) => {
+          inner += `<div style="margin-top:10px">
+            <input type="text" class="section-title-input" value="${sub.label}" oninput="data.sections[${si}].subsections[${subi}].label=this.value;save();render()"/>
+            <div class="col-headers"><span>Item</span><span>Preço</span><span></span></div>`;
+          sub.items.forEach((item, ii) => {
+            inner += itemRowHTML(`data.sections[${si}].subsections[${subi}].items[${ii}]`, item, `data.sections[${si}].subsections[${subi}].items.splice(${ii},1)`);
+          });
+          inner += `<button class="add-btn" onclick="data.sections[${si}].subsections[${subi}].items.push({name:'Novo item',price:'0,00'});save();render();buildEditor()">+ item</button></div>`;
+        });
+      }
+
+    } else {
+      sec.groups.forEach((g, gi) => {
+        inner += `<div style="margin-top:${gi>0?'10px':'6px'}">`;
+        if (sec.groups.length > 1) inner += `<div class="col-headers"><span>Grupo ${gi+1}</span><span>Preço</span><span></span></div>`;
+        else inner += `<div class="col-headers"><span>Item</span><span>Preço</span><span></span></div>`;
+        g.items.forEach((item, ii) => {
+          inner += itemRowHTMLWithSub(`data.sections[${si}].groups[${gi}].items[${ii}]`, item, `data.sections[${si}].groups[${gi}].items.splice(${ii},1)`);
+        });
+        inner += `<button class="add-btn" onclick="data.sections[${si}].groups[${gi}].items.push({name:'Novo item',price:'0,00'});save();render();buildEditor()">+ item</button>`;
+        inner += `</div>`;
+      });
+      inner += `<button class="add-btn" style="margin-top:8px;border-color:#5a4a10;color:#c8a820" onclick="data.sections[${si}].groups.push({label:'',items:[{name:'Novo item',price:'0,00'}]});save();render();buildEditor()">+ grupo</button>`;
+    }
+
+    div.innerHTML = inner;
+    container.appendChild(div);
+  });
+}
+
+function itemRowHTML(path, item, delExpr) {
+  return `<div class="item-row">
+    <input type="text" value="${item.name}" oninput="${path}.name=this.value;save();render()"/>
+    <input type="text" value="${item.price}" oninput="${path}.price=this.value;save();render()" placeholder="0,00"/>
+    <button class="del-btn" onclick="${delExpr};save();render();buildEditor()">✕</button>
+  </div>`;
+}
+
+function itemRowHTMLWithFree(path, item, delExpr, si, gi, ii) {
+  const freeChecked = item.free ? 'checked' : '';
+  return `<div class="item-row">
+    <input type="text" value="${item.name}" oninput="${path}.name=this.value;save();render()"/>
+    <input type="text" value="${item.price}" oninput="${path}.price=this.value;save();render()" placeholder="0,00" ${item.free?'disabled':''}/>
+    <button class="del-btn" onclick="${delExpr};save();render();buildEditor()">✕</button>
+    <label style="grid-column:1/-1;font-size:0.72rem;color:#8bc34a;display:flex;align-items:center;gap:4px;cursor:pointer">
+      <input type="checkbox" ${freeChecked} onchange="${path}.free=this.checked;if(this.checked)${path}.price='GRÁTIS';save();render();buildEditor()" style="accent-color:#8bc34a"/> Grátis
+    </label>
+  </div>`;
+}
+
+function itemRowHTMLWithSub(path, item, delExpr) {
+  return `<div>
+    <div class="item-row">
+      <input type="text" value="${item.name}" oninput="${path}.name=this.value;save();render()"/>
+      <input type="text" value="${item.price}" oninput="${path}.price=this.value;save();render()" placeholder="0,00"/>
+      <button class="del-btn" onclick="${delExpr};save();render();buildEditor()">✕</button>
+    </div>
+    <div style="padding: 0 0 4px 0">
+      <input type="text" value="${item.sublabel||''}" oninput="${path}.sublabel=this.value;save();render()" placeholder="Sublabel (opcional, ex: Coca-Cola e Guaraná)" style="background:#1a1208;border:1px solid #333;color:#888;padding:4px 8px;font-size:0.75rem;border-radius:3px;width:calc(100% - 40px);font-family:'Barlow',sans-serif"/>
+    </div>
+  </div>`;
+}
+
+// ==================== EDIT MODE (click on preview) ====================
+document.getElementById('edit-mode-toggle').addEventListener('change', function() {
+  document.body.classList.toggle('editing', this.checked);
+});
+
+// ==================== EXPORT ====================
+async function exportImage() {
+  document.getElementById('loading').classList.remove('hidden');
+  await new Promise(r => setTimeout(r, 80));
+  const card = document.getElementById('cardapio');
+  const canvas = await html2canvas(card, { scale: 3, useCORS: true, backgroundColor: '#1a1008' });
+  const link = document.createElement('a');
+  link.download = 'cardapio-022burger.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  document.getElementById('loading').classList.add('hidden');
+}
+
+async function exportPDF() {
+  document.getElementById('loading').classList.remove('hidden');
+  await new Promise(r => setTimeout(r, 80));
+  const { jsPDF } = window.jspdf;
+  const card = document.getElementById('cardapio');
+  const canvas = await html2canvas(card, { scale: 3, useCORS: true, backgroundColor: '#1a1008' });
+  const imgData = canvas.toDataURL('image/png');
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [card.offsetWidth * 0.2645, card.offsetHeight * 0.2645] });
+  pdf.addImage(imgData, 'PNG', 0, 0, card.offsetWidth * 0.2645, card.offsetHeight * 0.2645);
+  pdf.save('cardapio-022burger.pdf');
+  document.getElementById('loading').classList.add('hidden');
+}
+
+// ==================== INIT ====================
+render();
+buildEditor();
+</script>
+</body>
+</html>
