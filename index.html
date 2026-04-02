@@ -670,11 +670,11 @@ function renderSection(sec) {
       <div class="section-heading s3-heading">${sec.heading}</div>
     </div>`;
     html += `<div class="section-rule s3-rule"></div>`;
+    html += `<div class="card-items">`;
     sec.groups.forEach(g => {
-      html += `<div class="card-items">`;
       g.items.forEach(item => html += renderDrinkItem(item, 's3-item'));
-      html += `</div>`;
     });
+    html += `</div>`;
     html += `</div>`;
   }
 
